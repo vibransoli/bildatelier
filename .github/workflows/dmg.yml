@@ -7,10 +7,11 @@ permissions:
   contents: read
 concurrency:
   group: dmg-main
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-15
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, bildatelier]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
