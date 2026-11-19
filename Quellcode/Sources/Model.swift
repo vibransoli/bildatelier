@@ -119,15 +119,15 @@ final class Preferences: ObservableObject {
     @Published var thumbnailSize: Double { didSet { Self.defaults.set(thumbnailSize, forKey: "thumbSize") } }
     @Published var showText: Bool { didSet { Self.defaults.set(showText, forKey: "showText") } }
     @Published var listMode: Bool { didSet { Self.defaults.set(listMode, forKey: "listMode") } }
-    @Published var lines: [String] { didSet { Self.defaults.set(Array(lines.prefix(4)), forKey: "thumbLines") } }
+    @Published var lines: [String] { didSet { Self.defaults.set(Array(lines.prefix(5)), forKey: "thumbLines") } }
     @Published var columns: [MetaField] { didSet { Self.defaults.set(columns.map(\.rawValue), forKey: "columns") } }
     init() {
         let d = Self.defaults
         thumbnailSize = d.object(forKey: "thumbSize") == nil ? 210 : min(420, max(120, d.double(forKey: "thumbSize")))
         showText = d.object(forKey: "showText") == nil ? true : d.bool(forKey: "showText")
         listMode = d.bool(forKey: "listMode")
-        var savedLines = Array((d.stringArray(forKey: "thumbLines") ?? ["name", "taken", "camera", "title"]).prefix(4))
-        while savedLines.count < 4 { savedLines.append("") }
+        var savedLines = Array((d.stringArray(forKey: "thumbLines") ?? ["name", "taken", "camera", "title"]).prefix(5))
+        while savedLines.count < 5 { savedLines.append("") }
         lines = savedLines
         columns = (d.stringArray(forKey: "columns") ?? ["name", "dimensions", "taken", "camera", "size"]).compactMap(MetaField.init)
         if columns.isEmpty { columns = [.name] }
@@ -564,12 +564,10 @@ enum MetadataReader {
         if data[.caption] == nil { set(.caption, tiff["ImageDescription"]) }
         // ImageIO also exposes embedded XMP; use it where legacy IPTC is absent.
         if let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) {
-            let xmp: [(MetaField, String)] = [(.title,"dc:title"),(.caption,"dc:description"),(.creator,"dc:creator"),(.copyright,"dc:rights"),(.keywords,"dc:subject"),(.city,"photoshop:City"),(.region,"photoshop:State"),(.country,"photoshop:Country"),(.credit,"photoshop:Credit"),(.source,"photoshop:Source")]
-            for (field, path) in xmp where data[field] == nil {
-                if let tag = CGImageMetadataCopyTagWithPath(metadata, nil, path as CFString), let value = CGImageMetadataTagCopyValue(tag) {
-                    if let dictionary = value as? [String: Any] { set(field, dictionary["x-default"] ?? dictionary.values.first) }
-                    else { set(field, value) }
-                }
+            let xmp: [(MetaField, String)] = [(.title,"dc:title"),(.caption,"dc:description"),(.creator,"dc:creator"),(.copyright,"dc:rights"),(.keywords,"dc:subject"),(.city,"photoshop:City"),(.region,"photoshop:State"),(.country,"photoshop:Country"),(.credit,"photoshop:Credit"),(.source,"photoshop:Source"),(.taken,"photoshop:DateCreated"),(.rating,"xmp:Rating"),(.colorLabel,"xmp:Label")]
+            if let packet = CGImageMetadataCreateXMPData(metadata, nil) {
+                let embedded = XMPDocument.parse(packet as Data)
+                for (field, _) in xmp { if let value = embedded.fields[field] { data[field] = value } }
             }
         }
         return data

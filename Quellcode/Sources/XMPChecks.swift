@@ -34,16 +34,44 @@ enum XMPChecks {
         let cropped = ImageRenderer.render(item, maxPixel: 512), original = ImageRenderer.render(item, maxPixel: 512, original: true)
         check(cropped?.pixelSize == CGSize(width: 3313, height: 4417) && cropped?.warning == nil, "Nitro-Beschnitt mit korrekter logischer Pixelgröße")
         check(original?.pixelSize == CGSize(width: 3888, height: 5184), "Originalvergleich ohne XMP-Beschnitt")
-        let renderedWidth: CGFloat = cropped?.image.size.width ?? 0
-        let renderedHeight: CGFloat = cropped?.image.size.height ?? 1
-        let expectedRatio: CGFloat = 3313.0 / 4417.0
-        let ratioDifference = abs(renderedWidth / renderedHeight - expectedRatio)
-        check(ratioDifference < 0.00001, "Beschnitt-Seitenverhältnis trotz Thumbnail-Rundung")
+        let width: CGFloat = cropped?.image.size.width ?? 0
+        let height: CGFloat = cropped?.image.size.height ?? 1
+        let ratio: CGFloat = 3313.0 / 4417.0
+        check(abs(width / height - ratio) < 0.00001, "Beschnitt-Seitenverhältnis trotz Thumbnail-Rundung")
         let oldKey = item.cacheKey
         try (data + Data(" ".utf8)).write(to: xmpURL)
         let refreshed = try DirectoryScan.read(folder, operation: BlockOperation()).items.first { $0.id == item.id }!
         check(oldKey != refreshed.cacheKey, "XMP-Änderung invalidiert Vorschau- und Metadatencache")
         if let ref = item.sidecar { check(XMPReference.matching(URL(fileURLWithPath: "/Test/Foto.jpg"), in: ["Foto": ref], rawBasenames: ["Foto"]) == nil, "RAW-Sidecar wird nicht auf benachbartes JPEG angewandt") }
+        let originalJPEG = try Data(contentsOf: imageURL)
+        try MetadataWriter.save(item, field: .keywords, value: "", additions: ["Neu & schön"])
+        let writtenURL = item.url.appendingPathExtension("xmp")
+        let written = XMPDocument.parse(try Data(contentsOf: writtenURL))
+        check(Set((written.fields[.keywords] ?? "").components(separatedBy: "\n")) == ["Test A", "Test, B", "Neu & schön"], "Stichwörter additiv und XML-Sonderzeichen erhalten")
+        check(MetadataReader.read(imageURL, video: false)[.keywords]?.contains("Neu & schön") == true, "JPEG-Stichwörter direkt eingebettet")
+        let modifiedJPEG = try Data(contentsOf: imageURL)
+        func scanData(_ bytes: Data) -> Data {
+            let marker = Data([0xff, 0xda])
+            guard let range = bytes.range(of: marker) else { return Data() }
+            return bytes.subdata(in: range.lowerBound..<bytes.endIndex)
+        }
+        check(!scanData(originalJPEG).isEmpty && scanData(originalJPEG) == scanData(modifiedJPEG), "JPEG-Bilddaten ohne Neukompression erhalten")
+        check(written.crop == doc.crop && written.isNitro, "Metadaten-Schreiben erhält Nitro-Bearbeitungen")
+        check(try Data(contentsOf: xmpURL) == data + Data(" ".utf8), "Bestehendes Nitro-Sidecar bleibt unverändert")
+        try MetadataWriter.save(item, field: .title, value: "Titel <Test>")
+        let titled = XMPDocument.parse(try Data(contentsOf: writtenURL))
+        check(titled.fields[.title] == "Titel <Test>" && titled.fields[.keywords] == written.fields[.keywords], "Titel-Änderung erhält andere Metadaten")
+        try MetadataWriter.save(item, field: .keywords, value: "")
+        check(XMPDocument.parse(try Data(contentsOf: writtenURL)).fields[.keywords] == "", "Stichwörter einzeln vollständig löschbar")
+        check((MetadataReader.read(imageURL, video: false)[.keywords] ?? "").isEmpty, "JPEG-Stichwörter auch eingebettet gelöscht")
+        let plainURL = folder.appendingPathComponent("MetadataPlain.jpg")
+        try SelfTests.createImage(plainURL, width: 32, height: 24, orientation: 1, palette: 0)
+        defer { try? FileManager.default.removeItem(at: plainURL) }
+        let plain = MediaItem(url: plainURL, values: try plainURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]), video: false)
+        try MetadataWriter.save(plain, field: .keywords, value: "Eigenes")
+        try MetadataWriter.save(plain, field: .keywords, value: "", additions: ["Gemeinsam"])
+        check(Set((MetadataReader.read(plainURL, video: false)[.keywords] ?? "").components(separatedBy: "\n")) == ["Eigenes", "Gemeinsam"], "Additive JPEG-Bearbeitung erhält individuelle Stichwörter ohne Sidecar")
+        check(!FileManager.default.fileExists(atPath: plainURL.appendingPathExtension("xmp").path), "JPEG ohne Sidecar wird ausschließlich eingebettet bearbeitet")
         return failures
     }
 }

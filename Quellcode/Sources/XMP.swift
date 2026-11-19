@@ -47,7 +47,7 @@ final class XMPDocument: NSObject {
               let tags = CGImageMetadataCopyTags(metadata) as? [CGImageMetadataTag] else {
             result.notices = ["XMP ungültig, nicht unterstützt oder größer als 8 MiB."]; return result
         }
-        let namespaces = ["http://purl.org/dc/elements/1.1/": "dc", "http://ns.adobe.com/xap/1.0/": "xmp", "http://ns.adobe.com/photoshop/1.0/": "ps", "http://ns.adobe.com/exif/1.0/aux/": "aux", "http://com.gentlemencoders/xmp/nitro/1.0/": "nitro"]
+        let namespaces = ["http://ns.adobe.com/exif/1.0/": "exif", "http://ns.adobe.com/tiff/1.0/": "tiff", "http://purl.org/dc/elements/1.1/": "dc", "http://ns.adobe.com/xap/1.0/": "xmp", "http://ns.adobe.com/photoshop/1.0/": "ps", "http://ns.adobe.com/exif/1.0/aux/": "aux", "http://com.gentlemencoders/xmp/nitro/1.0/": "nitro"]
         var values: [String: Any] = [:]
         for tag in tags {
             guard let ns = CGImageMetadataTagCopyNamespace(tag) as String?, let name = CGImageMetadataTagCopyName(tag) as String?, let value = CGImageMetadataTagCopyValue(tag) else { continue }
@@ -75,7 +75,7 @@ final class XMPDocument: NSObject {
         func assign(_ field: MetaField, _ key: String, separator: String = ", ") {
             if let value = values[key] { result.fields[field] = strings(value).joined(separator: separator) }
         }
-        for (field, key) in [(MetaField.title,"dc:title"),(.caption,"dc:description"),(.creator,"dc:creator"),(.copyright,"dc:rights"),(.city,"ps:City"),(.region,"ps:State"),(.country,"ps:Country"),(.credit,"ps:Credit"),(.source,"ps:Source"),(.rating,"xmp:Rating"),(.colorLabel,"xmp:Label"),(.lens,"aux:Lens"),(.taken,"ps:DateCreated")] { assign(field, key) }
+        for (field, key) in [(MetaField.aperture,"exif:FNumber"),(.shutter,"exif:ExposureTime"),(.iso,"exif:ISOSpeedRatings"),(.focalLength,"exif:FocalLength"),(.exposureBias,"exif:ExposureBiasValue"),(.camera,"tiff:Model"),(.title,"dc:title"),(.caption,"dc:description"),(.creator,"dc:creator"),(.copyright,"dc:rights"),(.city,"ps:City"),(.region,"ps:State"),(.country,"ps:Country"),(.credit,"ps:Credit"),(.source,"ps:Source"),(.rating,"xmp:Rating"),(.colorLabel,"xmp:Label"),(.lens,"aux:Lens"),(.taken,"ps:DateCreated")] { assign(field, key) }
         assign(.keywords, "dc:subject", separator: "\n")
         if let flag = values["nitro:Flag"] { result.fields[.nitroFlag] = strings(flag).joined(separator: ", ") }
         if let model = values["nitro:EditModel"].map(strings)?.first { result.isNitro = true; result.parseNitro(model) }

@@ -274,7 +274,7 @@ struct MediaGrid: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: preferences.thumbnailSize), spacing: 18)], alignment: .leading, spacing: 22) {
                     ForEach(model.displayItems) { item in
-                        ThumbnailCard(item: item, preferences: preferences, selected: model.selectedIDs.contains(item.id))
+                        ThumbnailCard(model: model, item: item, preferences: preferences, selected: model.selectedIDs.contains(item.id))
                             .id(item.id).contentShape(Rectangle())
                             .onAppear { DispatchQueue.main.async { if model.displayIndex[item.id] != nil { model.requestMetadata(item) } } }
                             .onTapGesture(count: 2) { focusBrowser(); model.selectedID = item.id; model.activate(item) }
@@ -289,6 +289,7 @@ struct MediaGrid: View {
 }
 
 struct ThumbnailCard: View {
+    @ObservedObject var model: AppModel
     @ObservedObject var item: MediaItem
     @ObservedObject var preferences: Preferences
     var selected: Bool
@@ -300,9 +301,9 @@ struct ThumbnailCard: View {
             if item.isDirectory { Text(item.url.lastPathComponent).font(.system(size: 12, weight: .medium)).lineLimit(2).padding(.horizontal, 5) }
             else if preferences.showText {
                 VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(preferences.lines.prefix(4).enumerated()), id: \.offset) { _, key in
+                    ForEach(Array(preferences.lines.prefix(5).enumerated()), id: \.offset) { _, key in
                         if let field = MetaField(rawValue: key) {
-                            Text(item.value(field)).font(.system(size: 11, weight: field == .name ? .medium : .regular)).foregroundStyle(field == .name ? Color.primary : Color.secondary).lineLimit(1).truncationMode(.middle).help("\(field.label): \(item.value(field))")
+                            MetadataLine(model: model, item: item, field: field)
                         }
                     }
                 }.padding(.horizontal, 5)
@@ -418,8 +419,8 @@ struct SettingsView: View {
         TabView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Text unter den Thumbnails").font(.title2.weight(.semibold))
-                Text("Bis zu vier Zeilen. Leere Metadaten erscheinen als Gedankenstrich.\nDas Textsymbol in der Symbolleiste blendet alle Zeilen ein oder aus.").font(.callout).foregroundStyle(.secondary)
-                ForEach(0..<4, id: \.self) { index in
+                Text("Bis zu fünf Zeilen. Leere Metadaten erscheinen als Gedankenstrich.\nDas Textsymbol in der Symbolleiste blendet alle Zeilen ein oder aus.").font(.callout).foregroundStyle(.secondary)
+                ForEach(0..<5, id: \.self) { index in
                     Picker("Zeile \(index + 1)", selection: Binding(get: { preferences.lines[index] }, set: { preferences.lines[index] = $0 })) {
                         Text("Nicht anzeigen").tag("")
                         ForEach(MetaField.allCases) { field in Text("\(field.group) · \(field.label)").tag(field.rawValue) }

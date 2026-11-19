@@ -1,6 +1,6 @@
 # Bild-Atelier
 
-Nativer Bild- und Videobetrachter für **macOS 13 oder neuer**, für Intel und Apple Silicon. Aktueller Stand: **1.9.0**.
+Nativer Bild- und Videobetrachter für **macOS 13 oder neuer**, für Intel und Apple Silicon. Aktueller Stand: **1.10.0**.
 
 ## Funktionen
 
@@ -49,6 +49,25 @@ cp Build/Bild-Atelier.app/Contents/MacOS/BildAtelier "$TASK_CHECK_DIR/BildAtelie
 rm -rf "$TASK_CHECK_DIR"
 ```
 
-Stand 1.9.0: Universal-Build sowie 99 Funktionsprüfungen und neun Leistungsprüfungen auf Apple Silicon erfolgreich. Intel-Code wurde kompiliert, nicht auf Intel-Hardware ausgeführt.
+Stand 1.10.0: Universal-Build sowie 99 Funktionsprüfungen und neun Leistungsprüfungen auf Apple Silicon erfolgreich. Intel-Code wurde kompiliert, nicht auf Intel-Hardware ausgeführt.
 
 Ausführliche Bedienung und Grenzen: [Anleitung](Anleitung.md), [Build-Hinweise](BITTE-ZUERST-LESEN.txt).
+
+## Metadaten-Editor (1.10.0)
+
+In den Einstellungen können bis zu fünf Thumbnail-Zeilen gewählt werden.
+Ein Klick auf eine bearbeitbare Zeile öffnet den Editor. IPTC-Felder, Bewertung,
+Farbmarkierung sowie Aufnahmedatum, Kamera, Objektiv und numerische Aufnahmeparameter
+sind bearbeitbar. Technische Dateiangaben, GPS, Blitz und Farbprofil bleiben schreibgeschützt.
+
+Stichwortlisten werden in den App-Einstellungen dauerhaft gespeichert. Listen lassen
+sich aufklappen; ausgewählte Stichwörter sind farbig markiert. Beim Schließen wird
+übernommen, „Abbrechen“ verwirft die Auswahl. Bei mehreren ausgewählten Fotos werden
+nur ausgewählte Begriffe hinzugefügt; vorhandene individuelle Stichwörter bleiben erhalten.
+Bei einem einzelnen Foto lassen sich vorhandene Begriffe auch abwählen.
+
+JPEG/JPG: Metadaten direkt in der Datei, ohne Neukompression der Bilddaten.
+Andere Formate: dateispezifische XMP-Begleitdatei (z. B. Foto.orf.xmp).
+Vorhandene Nitro-Begleitdateien bleiben erhalten; bei Bedarf wird eine dateispezifische
+Kopie mit aktualisierten Metadaten angelegt. Die App bevorzugt diese beim Lesen.
+Schreibfehler werden pro Datei gemeldet; Suchindex und Browser werden aktualisiert.
