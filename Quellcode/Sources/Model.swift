@@ -139,6 +139,26 @@ final class Preferences: ObservableObject {
 }
 
 final class AppModel: ObservableObject {
+    private(set) var isShuttingDown = false
+    func stopBackgroundWork() {
+        guard !isShuttingDown else { return }
+        isShuttingDown = true
+        cancelLoadingForSearch()
+        searchGeneration = UUID(); searchWork?.cancel(); searchWork = nil
+        searchQueue.cancelAllOperations(); treeQueue.cancelAllOperations()
+        childRequests.removeAll()
+        facetWork?.cancel(); facetWork = nil
+        watchRefresh?.cancel(); watchRefresh = nil; watcher?.cancel(); watcher = nil
+        metadataCache.removeAllObjects()
+        openViewer = nil; selectionChanged = nil; pendingOpenURL = nil
+        ThumbnailStore.shared.stopAll()
+        BrowserSearch.invalidate()
+        XMPDocument.clearCache()
+    }
+    func releaseFolderAccess() {
+        scopedURL?.stopAccessingSecurityScopedResource(); scopedURL = nil
+    }
+
     @Published var folders: [FolderRecord] = []
     @Published var groups: [String] = []
     @Published var currentURL: URL? { didSet { if currentURL != oldValue { searchQuery = ""; facetSelections = [:] } } }
@@ -178,6 +198,7 @@ final class AppModel: ObservableObject {
         setSelection(selectedIDs.intersection(Set(filtered.map(\.id))), primary: selectedID, updateAnchor: false)
     }
     func scheduleFacets() {
+        guard !isShuttingDown else { return }
         guard facetsOpen || !facetSelections.isEmpty else { return }
         guard facetWork == nil else { return }
         let work = DispatchWorkItem { [weak self] in
@@ -246,7 +267,7 @@ final class AppModel: ObservableObject {
     private let metadataCache: NSCache<NSString, MetadataValue> = { let c = NSCache<NSString, MetadataValue>(); c.countLimit = 10000; c.totalCostLimit = 16 * 1024 * 1024; return c }()
     private var metadataBatches: [(MediaItem, [MetaField: String])] = []
     private var metadataFlush: DispatchWorkItem?
-    private let metaQueue: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 3; q.qualityOfService = .utility; return q }()
+    private let metaQueue: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 2; q.qualityOfService = .utility; return q }()
     private var generation = UUID()
     private var watcher: DispatchSourceFileSystemObject?
     private var watchRefresh: DispatchWorkItem?
@@ -270,6 +291,7 @@ final class AppModel: ObservableObject {
         else { expandedPaths.insert(url.path); loadChildren(url) }
     }
     func loadChildren(_ url: URL) {
+        guard !isShuttingDown else { return }
         let path = url.path
         guard childRequests[path] == nil else { return }
         if let date = childDates[path], Date().timeIntervalSince(date) < 5 { return }
@@ -375,6 +397,7 @@ final class AppModel: ObservableObject {
         sorting = false
     }
     func refresh(useSearchCache: Bool = false) {
+        guard !isShuttingDown else { return }
         searchWork?.cancel(); searchWork = nil
         searchGeneration = UUID(); searchQueue.cancelAllOperations()
         guard let folder else { return }
@@ -421,6 +444,7 @@ final class AppModel: ObservableObject {
         scanQueue.addOperation(operation)
     }
     func requestMetadata(_ item: MediaItem, priority: Operation.QueuePriority = .veryHigh) {
+        guard !isShuttingDown else { return }
         guard !item.isDirectory, !item.metadataLoaded else { return }
         let key = item.cacheKey
         if let pending = metadataRequests[key] { if priority.rawValue > pending.queuePriority.rawValue { pending.queuePriority = priority }; return }
@@ -603,14 +627,19 @@ final class ThumbnailRequest {
 final class ThumbnailStore {
     static let shared = ThumbnailStore()
     private let cache = NSCache<NSString, NSImage>()
-    private let queue: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 3; q.qualityOfService = .userInitiated; return q }()
+    private let queue: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 2; q.qualityOfService = .userInitiated; return q }()
     private final class Job {
         let operation = BlockOperation()
         var listeners: [UUID: (NSImage?) -> Void] = [:]
     }
     // Jobs and subscriptions are confined to the main thread; NSCache is thread-safe.
     private var jobs: [String: Job] = [:]
-    init() { cache.totalCostLimit = 96 * 1024 * 1024 }
+    func stopAll() {
+        queue.cancelAllOperations()
+        for job in jobs.values { job.listeners.removeAll() }
+        jobs.removeAll(); cache.removeAllObjects()
+    }
+    init() { cache.totalCostLimit = 64 * 1024 * 1024 }
     static func bucket(_ pixels: Int) -> Int { pixels <= 256 ? 256 : pixels <= 512 ? 512 : 840 }
     static func decode(_ url: URL, maxPixel: Int) -> NSImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -642,9 +671,9 @@ final class ThumbnailStore {
                 if let warning = rendered?.warning { DispatchQueue.main.async { item.renderWarning = warning } }
                 return rendered?.image
             }
-            if let image { self.cache.setObject(image, forKey: key as NSString, cost: Int(image.size.width * image.size.height * 4)) }
             DispatchQueue.main.async {
-                guard self.jobs[key] === job else { return }; self.jobs[key] = nil
+                guard self.jobs[key] === job, !job.operation.isCancelled else { return }; self.jobs[key] = nil
+                if let image { self.cache.setObject(image, forKey: key as NSString, cost: Int(image.size.width * image.size.height * 4)) }
                 if !job.operation.isCancelled { for callback in job.listeners.values { callback(image) } }
             }
         }

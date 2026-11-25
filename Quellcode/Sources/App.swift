@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var keyMonitor: Any?
     var pendingURLs: [URL] = []
     var ready = false
+    private var terminating = false
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMenu()
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 800), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -119,7 +120,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc func showBrowser() { window.makeKeyAndOrderFront(nil) }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { if !flag { window.makeKeyAndOrderFront(nil) }; return true }
-    func applicationWillTerminate(_ notification: Notification) { viewer?.close(); model.persist(); if let keyMonitor { NSEvent.removeMonitor(keyMonitor) } }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if sender === window { NSApp.terminate(nil); return false }
+        return true
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !terminating else { return .terminateLater }
+        terminating = true
+        viewer?.onClose = nil; viewer?.close(); viewer = nil
+        model.persist(); model.stopBackgroundWork()
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
+        // Finish accepted writes before exiting: never interrupt replacement of JPEG/XMP files.
+        if model.fileQueue.operationCount > 0 {
+            window?.ignoresMouseEvents = true
+            model.fileQueue.addOperation {
+                DispatchQueue.main.async { sender.reply(toApplicationShouldTerminate: true) }
+            }
+            return .terminateLater
+        }
+        return .terminateNow
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        model.stopBackgroundWork(); model.releaseFolderAccess()
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
+    }
     func application(_ application: NSApplication, open urls: [URL]) { if ready { openURLs(urls) } else { pendingURLs.append(contentsOf: urls) } }
     func installMenu() {
         let main = NSMenu()

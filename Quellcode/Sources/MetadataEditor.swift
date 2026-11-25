@@ -129,7 +129,7 @@ final class KeywordLibrary: ObservableObject {
 
 extension AppModel {
     func saveMetadata(_ targets: [MediaItem], field: MetaField, value: String, additions: Set<String>? = nil) {
-        guard !fileOperationBusy else { return }
+        guard !isShuttingDown, !fileOperationBusy else { return }
         fileOperationBusy = true
         fileQueue.addOperation { [weak self] in
             var failures: [String] = []

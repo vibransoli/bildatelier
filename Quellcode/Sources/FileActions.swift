@@ -92,7 +92,7 @@ enum FileActions {
 
 extension AppModel {
     func copyFiles(cut: Bool = false) {
-        guard !fileOperationBusy, !selectedItems.isEmpty else { return }
+        guard !isShuttingDown, !fileOperationBusy, !selectedItems.isEmpty else { return }
         let board = NSPasteboard.general
         board.clearContents()
         board.writeObjects(selectedItems.map { $0.url as NSURL })
@@ -114,13 +114,13 @@ extension AppModel {
         performTransfers(selectedItems.map(\.url), destination: nil, move: false)
     }
     func moveFilesToFolder() {
-        guard !fileOperationBusy, !selectedItems.isEmpty else { return }
+        guard !isShuttingDown, !fileOperationBusy, !selectedItems.isEmpty else { return }
         let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true
         panel.prompt = "Verschieben"; panel.message = "Zielordner für die ausgewählten Dateien"
         if panel.runModal() == .OK, let url = panel.url { performTransfers(selectedItems.map(\.url), destination: url, move: true) }
     }
     private func performTransfers(_ urls: [URL], destination: URL?, move: Bool, rename: String? = nil) {
-        guard !fileOperationBusy else { return }; fileOperationBusy = true
+        guard !isShuttingDown, !fileOperationBusy else { return }; fileOperationBusy = true
         let origin = currentURL
         fileQueue.addOperation { [weak self] in
             var errors: [String] = [], results: [URL] = [], completed: [URL] = []
@@ -161,7 +161,7 @@ extension AppModel {
         }
     }
     func renameFile() {
-        guard !fileOperationBusy, selectedItems.count == 1, let item = selectedItems.first else { return }
+        guard !isShuttingDown, !fileOperationBusy, selectedItems.count == 1, let item = selectedItems.first else { return }
         let alert = NSAlert(); alert.messageText = "Umbenennen"
         alert.informativeText = "Eine zugehörige XMP-Datei wird ebenfalls zugeordnet."
         let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24)); input.stringValue = item.url.lastPathComponent
@@ -176,7 +176,7 @@ extension AppModel {
         performTransfers([item.url], destination: item.url.deletingLastPathComponent(), move: true, rename: name)
     }
     func trashFiles() {
-        guard !fileOperationBusy, !selectedItems.isEmpty else { return }
+        guard !isShuttingDown, !fileOperationBusy, !selectedItems.isEmpty else { return }
         let urls = selectedItems.map(\.url)
         let alert = NSAlert(); alert.alertStyle = .warning
         alert.messageText = "\(urls.count) ausgewählte Objekte in den Papierkorb verschieben?"

@@ -149,6 +149,7 @@ enum BrowserSearch {
 
 extension AppModel {
     func scheduleBrowserSearch() {
+        guard !isShuttingDown else { return }
         cancelLoadingForSearch()
         searchWork?.cancel(); searchQueue.cancelAllOperations(); searchGeneration = UUID()
         let work = DispatchWorkItem { [weak self] in self?.refresh(useSearchCache: true) }

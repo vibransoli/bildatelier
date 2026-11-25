@@ -60,6 +60,15 @@ enum PerformanceChecks {
             check(model.items.count == 1 && model.items.first?.url.lastPathComponent == "Einzelbild.jpg", "Veraltete Scans überschreiben Ziel nicht")
             RunLoop.current.run(until:Date().addingTimeInterval(0.3))
             check(model.items.count == 1, "Auswahl bleibt nach verspäteten Rückmeldungen stabil")
+            model.navigate(to: large)
+            model.loadChildren(large)
+            model.stopBackgroundWork(); model.stopBackgroundWork()
+            let revisionAfterStop = model.itemsRevision
+            model.refresh(); model.scheduleBrowserSearch(); model.loadChildren(small)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.7))
+            check(model.isShuttingDown && model.itemsRevision == revisionAfterStop, "Beenden verwirft laufende Scans und verhindert neue Arbeit")
+            check(model.searchQueue.operationCount == 0, "Suchwarteschlange nach Beenden leer")
+            model.releaseFolderAccess()
         } catch { print("FAIL \(error)"); failures += 1 }
         exit(failures == 0 ? 0 : 1)
     }

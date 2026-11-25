@@ -71,3 +71,20 @@ Andere Formate: dateispezifische XMP-Begleitdatei (z. B. Foto.orf.xmp).
 Vorhandene Nitro-Begleitdateien bleiben erhalten; bei Bedarf wird eine dateispezifische
 Kopie mit aktualisierten Metadaten angelegt. Die App bevorzugt diese beim Lesen.
 Schreibfehler werden pro Datei gemeldet; Suchindex und Browser werden aktualisiert.
+
+## Leistung und Beenden (1.10.1)
+
+Beim Schließen des Browserfensters wird die App vollständig beendet, auch wenn
+Einstellungen oder ein zweites Bildfenster offen sind. Leseaufgaben, Ordnerüberwachung,
+Vorschauaufträge und verzögerte Such-/Filteraufgaben werden gestoppt. Bereits gestartete
+Datei- und Metadatenänderungen dürfen vor dem Beenden sicher fertig werden.
+Der lokale Tastaturmonitor wird entfernt, Videos werden angehalten und Dateizugriffe freigegeben.
+
+Vorschau- und Metadaten-Decodierung laufen mit höchstens jeweils zwei parallelen Jobs.
+Der Vorschaucache hat ein Zielbudget von 64 MiB. Die längste decodierte Bildkante ist
+auf 6144 Pixel begrenzt, auch bei Nitro-Beschnitten. Bei größeren Originalen ist die
+maximale Zoom-Detailauflösung dadurch begrenzt; Originaldateien bleiben unverändert.
+
+Die App installiert keine Hintergrunddienste und verwendet keine globalen Eingabe-Hooks.
+Der separat eingerichtete GitHub Actions Runner ist unabhängig von der App: Während
+eines Builds benötigt der Swift-Compiler CPU und RAM, auch wenn Bild-Atelier geschlossen ist.

@@ -23,6 +23,7 @@ jobs:
         run: |
           cp "$RUNNER_TEMP/Build/Bild-Atelier.app/Contents/MacOS/BildAtelier" "$RUNNER_TEMP/BildAtelier-Check"
           "$RUNNER_TEMP/BildAtelier-Check" --self-test --skip-video --demo
+          "$RUNNER_TEMP/BildAtelier-Check" --performance-test --demo
       - name: DMG erstellen
         run: |
           mkdir -p "$RUNNER_TEMP/DMG" dist

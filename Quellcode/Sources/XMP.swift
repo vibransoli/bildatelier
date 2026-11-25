@@ -28,6 +28,7 @@ final class XMPDocument: NSObject {
     private static let cache: NSCache<NSString, XMPDocument> = {
         let c = NSCache<NSString, XMPDocument>(); c.countLimit = 2000; c.totalCostLimit = 16 * 1024 * 1024; return c
     }()
+    static func clearCache() { cache.removeAllObjects() }
     static func read(_ reference: XMPReference) -> XMPDocument {
         if let cached = cache.object(forKey: reference.version as NSString) { return cached }
         let result: XMPDocument
@@ -142,6 +143,8 @@ enum ImageRenderer {
             let ratio = max(full.width, full.height) / max(crop.width, crop.height)
             decodeLimit = Int(min(max(full.width, full.height), ceil(Double(maxPixel) * ratio)))
         }
+        // Hard decode budget also covers a tiny Nitro crop of a very large original.
+        decodeLimit = min(decodeLimit, 6144)
         guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: decodeLimit, kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { return nil }
         let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] ?? [:]
         let orientation = (p[kCGImagePropertyOrientation as String] as? NSNumber)?.intValue ?? 1

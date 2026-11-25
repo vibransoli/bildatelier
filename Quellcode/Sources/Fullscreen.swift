@@ -151,7 +151,8 @@ final class FullscreenController: NSObject {
         observers.forEach(NotificationCenter.default.removeObserver); observers = []
         player?.pause(); movie.player = nil; player = nil; playerObservation = nil
         if !linked { model.selectedID = state.current.id }
-        window.orderOut(nil); window.close(); onClose?()
+        canvas.image = nil; infoView?.removeFromSuperview(); infoView = nil
+        window.orderOut(nil); window.close(); onClose?(); onClose = nil
     }
     @discardableResult func handle(_ event: NSEvent) -> Bool {
         if event.modifierFlags.contains(.command) {
@@ -226,7 +227,7 @@ final class FullscreenController: NSObject {
     private func loadDetail() {
         guard !detailRequested, !state.current.video, max(canvas.pixelSize.width, canvas.pixelSize.height) > 4096 else { return }
         detailRequested = true; let currentToken = token; let item = state.current; let original = showOriginal
-        let maximum = Int(max(canvas.pixelSize.width, canvas.pixelSize.height))
+        let maximum = min(6144, Int(max(canvas.pixelSize.width, canvas.pixelSize.height)))
         decodeQueue.addOperation { [weak self] in
             let image = autoreleasepool { ImageRenderer.render(item, maxPixel: maximumForDetail(item, fallback: maximum), original: original)?.image }
             DispatchQueue.main.async { guard let self, !self.closed, self.token == currentToken, let image else { return }; self.canvas.image = image }
@@ -256,7 +257,7 @@ final class FullscreenController: NSObject {
 
 private func maximumForDetail(_ item: MediaItem, fallback: Int) -> Int {
     guard let ref = item.sidecar, let size = XMPDocument.read(ref).originalSize else { return fallback }
-    return Int(max(size.width, size.height))
+    return min(6144, Int(max(size.width, size.height)))
 }
 
 struct InfoPanel: View {
