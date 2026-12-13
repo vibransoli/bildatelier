@@ -85,7 +85,11 @@ else
 fi
 chmod 755 "$TASK_APP/Contents/MacOS/BildAtelier"
 cp "$TASK_SOURCE/Info.plist" "$TASK_APP/Contents/Info.plist"
-if [ -f "$TASK_SOURCE/Assets/AppIcon.icns" ]; then cp "$TASK_SOURCE/Assets/AppIcon.icns" "$TASK_APP/Contents/Resources/AppIcon.icns"; fi
+mkdir -p "$TASK_TEMP/Assets"
+cp "$TASK_SOURCE/Assets/Alpenlicht.webp" "$TASK_TEMP/Assets/"
+cp "$TASK_SOURCE/make-icon.swift" "$TASK_TEMP/"
+xcrun swift -module-cache-path "$TASK_OUTPUT/ModuleCache-$TASK_ARCH" "$TASK_TEMP/make-icon.swift"
+cp "$TASK_TEMP/Assets/AppIcon.icns" "$TASK_APP/Contents/Resources/AppIcon.icns"
 # Remove metadata only from this newly generated temporary app, never the input.
 xattr -cr "$TASK_APP"
 codesign --force --sign - "$TASK_APP"
