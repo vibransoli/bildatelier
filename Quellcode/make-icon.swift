@@ -14,8 +14,8 @@ for points in [16,32,128,256,512] {
         let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.interpolationQuality = .high
-        // Center the visible blue tile at the Mac icon grid's 824/1024 width.
-        let factor = CGFloat(n) * 824 / (1024 * 1168)
+        // Fill the entire canvas with the 1168 px blue tile, cropping only the surrounding margin.
+        let factor = CGFloat(n) / 1168
         let rect = CGRect(x: CGFloat(n)/2 - 622*factor, y: CGFloat(n)/2 - (CGFloat(image.height)-632)*factor,
                           width: CGFloat(image.width)*factor, height: CGFloat(image.height)*factor)
         ctx.draw(image, in: rect)
